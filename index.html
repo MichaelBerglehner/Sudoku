@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Schönes Sudoku</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      background: linear-gradient(135deg, #f0f4f8, #d9e2ec);
+    }
+
+    .sudoku-container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+      padding: 30px;
+    }
+
+    .sudoku-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 40px);
+      grid-template-rows: repeat(9, 40px);
+      gap: 2px;
+    }
+
+    .sudoku-cell {
+      width: 40px;
+      height: 40px;
+      text-align: center;
+      font-size: 18px;
+      border: 1px solid #ccc;
+      outline: none;
+      transition: background 0.3s ease;
+    }
+
+    .sudoku-cell:focus {
+      background: #d9e2ec;
+    }
+
+    .bold-border {
+      border-width: 2px;
+    }
+
+    .controls {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+    }
+
+    .controls button, .controls select {
+      padding: 10px 20px;
+      font-size: 16px;
+      border: none;
+      border-radius: 10px;
+      background: #2f80ed;
+      color: white;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+
+    .controls button:hover, .controls select:hover {
+      background: #1c60d6;
+    }
+
+    .fixed {
+      background-color: #f0f0f0;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="sudoku-container">
+    <div class="sudoku-grid" id="sudoku-grid"></div>
+    <div class="controls">
+      <select id="difficulty" onchange="generatePuzzle()">
+        <option value="easy">Super leicht</option>
+        <option value="light">Leicht</option>
+        <option value="medium" selected>Fortgeschritten</option>
+        <option value="hard">Profi</option>
+        <option value="extreme">Extrem</option>
+      </select>
+      <button onclick="generatePuzzle()">Neu starten</button>
+      <button onclick="clearGrid()">Zurücksetzen</button>
+      <button onclick="checkSudoku()">Prüfen</button>
+    </div>
+  </div>
+
+  <script>
+    const grid = document.getElementById("sudoku-grid");
+
+    function createSudokuGrid() {
+      grid.innerHTML = "";
+      for (let row = 0; row < 9; row++) {
+        for (let col = 0; col < 9; col++) {
+          const input = document.createElement("input");
+          input.type = "text";
+          input.maxLength = 1;
+          input.classList.add("sudoku-cell");
+
+          if (col % 3 === 0) input.style.borderLeft = "2px solid #333";
+          if (row % 3 === 0) input.style.borderTop = "2px solid #333";
+          if (col === 8) input.style.borderRight = "2px solid #333";
+          if (row === 8) input.style.borderBottom = "2px solid #333";
+
+          input.addEventListener("input", () => {
+            input.value = input.value.replace(/[^1-9]/g, "");
+          });
+
+          grid.appendChild(input);
+        }
+      }
+    }
+
+    function clearGrid() {
+      const cells = document.querySelectorAll(".sudoku-cell");
+      cells.forEach(cell => {
+        if (!cell.classList.contains("fixed")) {
+          cell.value = "";
+        }
+      });
+    }
+
+    function checkSudoku() {
+      const cells = document.querySelectorAll(".sudoku-cell");
+      const board = Array.from({ length: 9 }, () => Array(9).fill(0));
+
+      for (let i = 0; i < 81; i++) {
+        const val = parseInt(cells[i].value);
+        if (!isNaN(val)) board[Math.floor(i / 9)][i % 9] = val;
+      }
+
+      if (isValidSudoku(board)) {
+        alert("Das Sudoku ist gültig (nicht unbedingt vollständig).");
+      } else {
+        alert("Das Sudoku ist ungültig!");
+      }
+    }
+
+    function isValidSudoku(board) {
+      for (let i = 0; i < 9; i++) {
+        let row = new Set(), col = new Set(), box = new Set();
+        for (let j = 0; j < 9; j++) {
+          let r = board[i][j];
+          let c = board[j][i];
+          let b = board[3 * Math.floor(i / 3) + Math.floor(j / 3)][3 * (i % 3) + (j % 3)];
+
+          if (r && row.has(r)) return false;
+          if (c && col.has(c)) return false;
+          if (b && box.has(b)) return false;
+
+          if (r) row.add(r);
+          if (c) col.add(c);
+          if (b) box.add(b);
+        }
+      }
+      return true;
+    }
+
+    function generatePuzzle() {
+      const difficulties = {
+        easy: 40,
+        light: 34,
+        medium: 28,
+        hard: 22,
+        extreme: 17
+      };
+
+      const level = document.getElementById("difficulty").value;
+      const clues = difficulties[level];
+      createSudokuGrid();
+      const puzzle = generateSudokuBoard(clues);
+      const cells = document.querySelectorAll(".sudoku-cell");
+
+      for (let i = 0; i < 81; i++) {
+        const value = puzzle[Math.floor(i / 9)][i % 9];
+        if (value !== 0) {
+          cells[i].value = value;
+          cells[i].classList.add("fixed");
+          cells[i].disabled = true;
+        }
+      }
+    }
+
+    function generateSudokuBoard(clues) {
+      const board = Array.from({ length: 9 }, () => Array(9).fill(0));
+      fillBoard(board);
+      const filled = board.map(row => row.slice());
+
+      let attempts = 81 - clues;
+      while (attempts > 0) {
+        const row = Math.floor(Math.random() * 9);
+        const col = Math.floor(Math.random() * 9);
+        if (filled[row][col] !== 0) {
+          const temp = filled[row][col];
+          filled[row][col] = 0;
+
+          const copy = filled.map(r => r.slice());
+          let count = 0;
+          solve(copy, () => count++);
+          if (count !== 1) filled[row][col] = temp;
+          else attempts--;
+        }
+      }
+      return filled;
+    }
+
+    function fillBoard(board) {
+      const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+      function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function isSafe(row, col, num) {
+        for (let i = 0; i < 9; i++) {
+          if (board[row][i] === num || board[i][col] === num ||
+              board[3 * Math.floor(row / 3) + Math.floor(i / 3)][3 * Math.floor(col / 3) + i % 3] === num) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      function fill(row, col) {
+        if (row === 9) return true;
+        const nextRow = col === 8 ? row + 1 : row;
+        const nextCol = col === 8 ? 0 : col + 1;
+        for (const num of shuffle(numbers.slice())) {
+          if (isSafe(row, col, num)) {
+            board[row][col] = num;
+            if (fill(nextRow, nextCol)) return true;
+            board[row][col] = 0;
+          }
+        }
+        return false;
+      }
+
+      fill(0, 0);
+    }
+
+    function solve(board, onSolutionFound) {
+      function isSafe(row, col, num) {
+        for (let i = 0; i < 9; i++) {
+          if (board[row][i] === num || board[i][col] === num ||
+              board[3 * Math.floor(row / 3) + Math.floor(i / 3)][3 * Math.floor(col / 3) + i % 3] === num) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      function solveRecursive(row = 0, col = 0) {
+        if (row === 9) {
+          onSolutionFound();
+          return true;
+        }
+        if (board[row][col] !== 0) {
+          return solveRecursive(col === 8 ? row + 1 : row, (col + 1) % 9);
+        }
+        for (let num = 1; num <= 9; num++) {
+          if (isSafe(row, col, num)) {
+            board[row][col] = num;
+            if (solveRecursive(col === 8 ? row + 1 : row, (col + 1) % 9)) return true;
+            board[row][col] = 0;
+          }
+        }
+        return false;
+      }
+
+      solveRecursive();
+    }
+
+    generatePuzzle();
+  </script>
+</body>
+</html>
